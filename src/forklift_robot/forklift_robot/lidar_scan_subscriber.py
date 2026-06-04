@@ -2,9 +2,6 @@ import rclpy
 from rclpy.node import Node
 
 from sensor_msgs.msg import LaserScan
-import numpy as np
-import cv2
-from cv_bridge import CvBridge
 
 class LidarScanSubscriber(Node):
 
@@ -16,14 +13,32 @@ class LidarScanSubscriber(Node):
             self.listener_callback,
             10)
         self.subscription  # prevent unused variable warning
+        self.latest_scan = None
 
     def listener_callback(self, msg):
-        self.get_logger().info(f'{msg}')
-        # TODO: implement this part and find out what to convert the given LaserScan msg to
-        # depth_camera_img = self.bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
-        # depth_camera_img = cv2.normalize(depth_camera_img, None, alpha=0, beta=1, norm_type=cv2.NORM_MINMAX, dtype=cv2.CV_32F) # Normalize the depth_camera_image to range [0,1]
-        # cv2.imshow('Forklift depth_camera_raw_image message', depth_camera_img)
-        # cv2.waitKey(1)
+        self.latest_scan = self.message_to_dict(msg)
+        self.get_logger().info(f'{self.latest_scan}')
+
+    @staticmethod
+    def message_to_dict(msg):
+        return {
+            "header": {
+                "stamp": {
+                    "sec": msg.header.stamp.sec,
+                    "nanosec": msg.header.stamp.nanosec,
+                },
+                "frame_id": msg.header.frame_id,
+            },
+            "angle_min": msg.angle_min,
+            "angle_max": msg.angle_max,
+            "angle_increment": msg.angle_increment,
+            "time_increment": msg.time_increment,
+            "scan_time": msg.scan_time,
+            "range_min": msg.range_min,
+            "range_max": msg.range_max,
+            "ranges": list(msg.ranges),
+            "intensities": list(msg.intensities),
+        }
 
 
 

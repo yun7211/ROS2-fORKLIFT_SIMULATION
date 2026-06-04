@@ -572,7 +572,7 @@
           <pose frame=''>0 0 0 0 -0 0</pose>
           <geometry>
             <mesh>
-              <uri>/home/ksatyaki/workspace/orunav_ws/src/navigation_oru/gazebo_oru/euro_pallet/meshes/EuroPallet.dae</uri>
+              <uri>model://pallet/meshes/pallet.dae</uri>
               <scale>1 1 1</scale>
             </mesh>
           </geometry>
@@ -599,7 +599,7 @@
           <pose frame=''>0 0 0 0 -0 0</pose>
           <geometry>
             <mesh>
-              <uri>/home/ksatyaki/workspace/orunav_ws/src/navigation_oru/gazebo_oru/euro_pallet/meshes/EuroPallet.dae</uri>
+              <uri>model://pallet/meshes/pallet.dae</uri>
               <scale>1 1 1</scale>
             </mesh>
           </geometry>
@@ -676,7 +676,7 @@
           <pose frame=''>0 0 0 0 -0 0</pose>
           <geometry>
             <mesh>
-              <uri>/home/ksatyaki/workspace/orunav_ws/src/navigation_oru/gazebo_oru/euro_pallet/meshes/EuroPallet.dae</uri>
+              <uri>model://pallet/meshes/pallet.dae</uri>
               <scale>1 1 1</scale>
             </mesh>
           </geometry>
@@ -703,7 +703,7 @@
           <pose frame=''>0 0 0 0 -0 0</pose>
           <geometry>
             <mesh>
-              <uri>/home/ksatyaki/workspace/orunav_ws/src/navigation_oru/gazebo_oru/euro_pallet/meshes/EuroPallet.dae</uri>
+              <uri>model://pallet/meshes/pallet.dae</uri>
               <scale>1 1 1</scale>
             </mesh>
           </geometry>

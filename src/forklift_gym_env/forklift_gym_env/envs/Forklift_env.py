@@ -1,5 +1,6 @@
 import gym
 from gym import spaces
+from gym.utils import seeding
 import numpy as np
 import cv2
 import matplotlib.pyplot as plt
@@ -35,13 +36,14 @@ from forklift_gym_env.logging.logger import Logger
 class ForkliftEnv(gym.GoalEnv): # Note that gym.GoalEnv is a subclass of gym.Env
     metadata = {
         "render_modes": ["no_render", "show_depth_camera_img_raw", "draw_coordinates"], 
-        # "render_fps": 4 #TODO: set this
+        "render_fps": 4,
     }
 
     def __init__(self, render_mode = None, config_path = None, use_GoalEnv = False):
         self.use_GoalEnv = use_GoalEnv # if True, ForkliftEnv behaves like a gym.GoalEnv. If False, behaves like a regular gym.Env
         # Read in parameters from config.yaml
         self.config = read_yaml_config(config_path)
+        self.seed(self.config.get("seed"))
         self.logger = Logger("ForkliftEnv_logger", ['FileHandler'], 'log_ForkliftEnv.log')
 
         # Set observation_space, _get_obs method, and action_space
@@ -54,9 +56,13 @@ class ForkliftEnv(gym.GoalEnv): # Note that gym.GoalEnv is a subclass of gym.Env
         self.check_goal_achieved = init_check_goal_achieved(self)
 
         # Set render_mode
-        for x in self.config["render_mode"]:
+        configured_render_mode = render_mode if render_mode is not None else self.config["render_mode"]
+        if isinstance(configured_render_mode, str):
+            configured_render_mode = [configured_render_mode]
+
+        for x in configured_render_mode:
             assert x in ForkliftEnv.metadata['render_modes'] 
-        self.render_mode = self.config['render_mode']
+        self.render_mode = configured_render_mode
 
         # -------------------- 
         # Start gazebo simulation, robot_state_publisher
@@ -74,7 +80,15 @@ class ForkliftEnv(gym.GoalEnv): # Note that gym.GoalEnv is a subclass of gym.Env
         self.get_entity_state_client = GetEntityStateClient()
         # --------------------
         # -------------------- /camera/depth/image_raw
-        self.depth_camera_raw_image_subscriber = DepthCameraRawImageSubscriber(self, normalize_img=False)
+        depth_camera_raw_image_output_shape = self.config.get(
+            "depth_camera_raw_image_observation_shape",
+            self.config.get("depth_camera_raw_image_dimensions"),
+        )
+        self.depth_camera_raw_image_subscriber = DepthCameraRawImageSubscriber(
+            self,
+            normalize_img=False,
+            output_shape=depth_camera_raw_image_output_shape,
+        )
         # -------------------- 
         # -------------------- /collision_detections/*
         self.collision_detection_states = {}
@@ -112,9 +126,14 @@ class ForkliftEnv(gym.GoalEnv): # Note that gym.GoalEnv is a subclass of gym.Env
 
 
 
-    def reset(self):
-        seed = self.config["seed"]
-        # super().reset()
+    def seed(self, seed=None):
+        self.np_random, seed = seeding.np_random(seed)
+        return [seed]
+
+
+    def reset(self, seed=None, options=None):
+        if seed is not None:
+            self.seed(seed)
 
         self.cur_iteration = 0
 
@@ -217,11 +236,22 @@ class ForkliftEnv(gym.GoalEnv): # Note that gym.GoalEnv is a subclass of gym.Env
         self.simulation_controller_node.send_unpause_physics_client_request()
         self.logger.log_tabular(key="step() > ros_clock after unpause simulation", value=self.ros_clock)
 
-        # Set diff_cont action
-        # diff_cont_action = action['diff_cont_action'] 
-        # action[0] = (float(action[0]) + 1) / 2 # modify action from [-1, ,1] to [0, 1] so that it only moves forward
-        self.action = action
-        diff_cont_action = action
+        action = np.asarray(action, dtype=np.float32).reshape(-1)
+        if action.shape != self.action_space.shape:
+            raise ValueError(f"Expected action shape {self.action_space.shape}, got {action.shape}")
+
+        self.action = action.copy()
+        action_index = 0
+        diff_cont_action = np.zeros(2, dtype=np.float32)
+        if ActionType.DIFF_CONT in self.act_types:
+            diff_cont_action = action[action_index:action_index + 2]
+            action_index += 2
+
+        fork_joint_action = np.zeros(1, dtype=np.float32)
+        if ActionType.FORK_JOINT_CONT in self.act_types:
+            fork_joint_action = action[action_index:action_index + 1]
+            action_index += 1
+
         # convert diff_cont_action to Twist message
         diff_cont_msg = Twist()
         diff_cont_msg.linear.x = float(diff_cont_action[0]) # use this one
@@ -240,12 +270,9 @@ class ForkliftEnv(gym.GoalEnv): # Note that gym.GoalEnv is a subclass of gym.Env
             rclpy.spin_once(self.diff_cont_cmd_vel_unstamped_publisher)
         self.logger.log_tabular(key="step() > ros_clock after rclpy.spin_once(diff_cont_cmd_vel_unstamped_publisher)", value=self.ros_clock)
 
-        # set fork_joint_cont action
-        # fork_joint_cont_action = action['fork_joint_cont_action']
         # convert fork_joint_cont_action to Float64MultiArray message
         fork_joint_cont_msg = Float64MultiArray()
-        # fork_joint_cont_msg.data = fork_joint_cont_action.tolist()
-        fork_joint_cont_msg.data = [0.0]
+        fork_joint_cont_msg.data = [float(fork_joint_action[0])]
         # Take fork_joint_cont action
         if not self.config['manual_control']:
             self.fork_joint_cont_cmd_publisher.publish_cmd(fork_joint_cont_msg)
@@ -275,8 +302,6 @@ class ForkliftEnv(gym.GoalEnv): # Note that gym.GoalEnv is a subclass of gym.Env
             reward = self.compute_reward(processed_observations['achieved_goal'], processed_observations['desired_goal'], info)
         else: # Support gym.Env and return reward
             reward = self.calc_reward(observation)
-        print(f'reward: {reward}')
-        print('action:', action)
 
 
         # Check if episode should terminate 
@@ -383,11 +408,14 @@ class ForkliftEnv(gym.GoalEnv): # Note that gym.GoalEnv is a subclass of gym.Env
 
     def close(self): 
         # delete ros nodes
+        self.get_ros_clock_client.destroy_node()
+        self.get_entity_state_client.destroy_node()
         self.depth_camera_raw_image_subscriber.destroy_node()
         self.diff_cont_cmd_vel_unstamped_publisher.destroy_node()
         self.fork_joint_cont_cmd_publisher.destroy_node()
         for subscriber in self.collision_detection_subscribers:
             subscriber.destroy_node()
+        self.simulation_controller_node.destroy_node()
         rclpy.shutdown()
 
         # Stop gazebo launch process

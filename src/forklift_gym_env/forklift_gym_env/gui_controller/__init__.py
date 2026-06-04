@@ -1,0 +1,1 @@
+"""Manual GUI controller package."""

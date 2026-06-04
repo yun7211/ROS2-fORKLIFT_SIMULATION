@@ -32,7 +32,7 @@ def generate_launch_description():
 
     # rviz start node
     rviz_config_file_name = 'forklift_rviz.rviz'
-    forklift_rviz_file_path = os.path.join(get_package_share_directory(pkg_name), rviz_config_file_name) #TODO: set this path to your .rviz configuration file path
+    forklift_rviz_file_path = os.path.join(get_package_share_directory(pkg_name), rviz_config_file_name)
     rviz_start_node = Node(
         package='rviz2',
         executable='rviz2',

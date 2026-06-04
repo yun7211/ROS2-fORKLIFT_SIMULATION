@@ -13,15 +13,18 @@ def action_space_factory(env, act_types):
     for act_type in act_types:
         assert act_type in ActionType
 
-    # Set action space according to act_type. Currently NOT being used, but left as a reference.
-    # d =  {
-    #         "diff_cont_action": spaces.Box(low = -10 * np.ones((2)), high = 10 * np.ones((2)), dtype=np.float32), #TODO: set this to limits from config file
-    #         "fork_joint_cont_action": spaces.Box(low = -2.0, high = 2.0, shape = (1,), dtype = np.float64) # TODO: set its high and low limits correctly
-    # }
+    low = []
+    high = []
+    for act_type in act_types:
+        if act_type == ActionType.DIFF_CONT:
+            low.extend([-1.0, -1.0])
+            high.extend([1.0, 1.0])
+        elif act_type == ActionType.FORK_JOINT_CONT:
+            low.append(-1.0)
+            high.append(1.0)
 
-    # return spaces.Dict(d)
+    if not low:
+        raise ValueError("At least one action type must be configured.")
 
-    return spaces.Box(low= -1 * np.ones((2)), high = 1 * np.ones((2)), dtype=np.float32)
-    # return spaces.Box(low= -1 * np.ones((1)), high = 1 * np.ones((1)), dtype=np.float32)
-
+    return spaces.Box(low=np.array(low), high=np.array(high), dtype=np.float32)
 

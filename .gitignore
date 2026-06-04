@@ -4,8 +4,10 @@ build/
 install/
 log/
 *.pkl
+ddpg_saved_models/
 logs_tensorboard/
 *.zip
+sb3_saved_model*/
 sb3_tensorboard/
 .pytest_cache
 log_*

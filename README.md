@@ -48,9 +48,9 @@ Below are the dependencies which were used during the development of the code:
   * gzserver version 11.10.2
   * gazebo version 11.10.2
   * ROS2 Humble
-  * See _ros2_pkg_requirements.txt_ for the ros2 packages that were installed on the local machine used during the development of the code(Note that all of them might not be required).
+  * ros2_pkg_requirements.txt lists ROS 2 Debian packages installed via apt.
   * Python 3.10.12
-  * See _requirements.txt_ for the python packages that were installed on the local machine used during the development of the code (Note that all of them might not be required).
+  * requirements.txt lists Python packages installed via pip.
   * Ubuntu 22.04.3
 
 ## Installation:

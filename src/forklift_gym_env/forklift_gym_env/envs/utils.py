@@ -226,7 +226,7 @@ def read_yaml_config(config_path):
         config (dict): parsed config.yaml parameters
     """
     with open(config_path) as f:
-        config = yaml.load(f, Loader=yaml.FullLoader)
+        config = yaml.safe_load(f)
     return config
 
 
@@ -256,4 +256,4 @@ class ActionType(Enum):
     Specifies the action space for the actions that will be taken by the agent. Used in config.yaml
     """
     DIFF_CONT = "differential_control"
-    FORK_JOINT_CONT = "jork_joint_control"
+    FORK_JOINT_CONT = "fork_joint_control"

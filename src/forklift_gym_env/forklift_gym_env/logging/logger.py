@@ -26,9 +26,14 @@ class Logger:
             assert h in ['StreamHandler', 'FileHandler']
         
         self.ctx = {} # used to store values
+        self.current_row = {}
 
         # Create a custom logger
-        self.logger = logging.getLogger('MyCustomLogger')
+        self.logger = logging.getLogger(name)
+        self.logger.setLevel(level)
+        for existing_handler in list(self.logger.handlers):
+            existing_handler.close()
+            self.logger.removeHandler(existing_handler)
         # Set Handler, Formatter, Level
         if 'StreamHandler' in handlers:
             s_handler = logging.StreamHandler() # writes logs to stdout (console)
@@ -54,7 +59,7 @@ class Logger:
             container.append(v)
             self.ctx[k] = container
     
-    def log_tensorboard(self, tb_summaryWriter, critic_model, index, gamma=0.9999): # TODO: set gamma and take this critic_model out of here to __init__
+    def log_tensorboard(self, tb_summaryWriter, critic_model, index, gamma=0.9999):
         """
         Log values to tensorboard.
         """
@@ -62,8 +67,8 @@ class Logger:
         action = self.ctx['action']
         reward = self.ctx['reward']
         # Get Q(s,a) preds
-        state_batch = torch.tensor(state)
-        action_batch = torch.tensor(action)
+        state_batch = torch.tensor(np.asarray(state))
+        action_batch = torch.tensor(np.asarray(action))
         with torch.no_grad():
             Q_preds = critic_model(state_batch, action_batch).numpy()
 
@@ -71,8 +76,8 @@ class Logger:
         G = []
         cur_G = 0
         for r in reversed(reward):
-            cur_G = r + (gamma * cur_G)
-            G.insert(0, cur_G.item()) 
+            cur_G = float(r) + (gamma * cur_G)
+            G.insert(0, cur_G)
         G = np.array(G)
 
         # Average results
@@ -105,11 +110,14 @@ class Logger:
             average_only (bool): If true, do not log the standard deviation
                 of the diagnostic over the epoch.
         """
+        if value is None:
+            values = self.ctx.get(key)
+            if values is None:
+                raise KeyError(f"No stored values found for key '{key}'")
+            value = float(np.mean(values))
+
+        self.current_row[key] = value
         self.logger.info(f'{key} = {value}')
-        # self.logger.warning('This is a warning')
-        # self.logger.info('This is an info')
-        # self.logger.error('This is an error')
-        pass
 
     def dump_tabular(self):
         """
@@ -117,8 +125,10 @@ class Logger:
 
         Writes both to stdout, and to the output file.
         """
-        pass
+        row = dict(self.current_row)
+        for key, value in row.items():
+            self.logger.info(f'{key} = {value}')
+        self.current_row = {}
+        return row
 
 # logger = Logger("MyCustomLogger", ['StreamHandler', 'FileHandler'], 'file.log')
-
-

@@ -6,18 +6,20 @@ from threading import Thread
 
 class ForkliftRobotRosClockSubscriber(Node):
 
-    def __init__(self, env):
+    def __init__(self, env=None):
         """
         cb is the callback function passed as subscriber callback.
         """
-        super().__init__('forklift_robot_tf_subscriber')
+        super().__init__('forklift_robot_ros_clock_subscriber')
+        self.latest_ros_clock = None
         # Set ros node's clock to use simulation time (gazebo time)
         use_sim_time_parameter = rclpy.parameter.Parameter('use_sim_time', rclpy.parameter.Parameter.Type.BOOL, True)
         self.set_parameters([use_sim_time_parameter])
-        # print("KK", self.get_parameter('use_sim_time').get_parameter_value().bool_value, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
 
         def cb(msg):
-            env.ros_clock = msg.clock
+            self.latest_ros_clock = msg.clock
+            if env is not None:
+                env.ros_clock = msg.clock
 
         self.subscription = self.create_subscription(
             Clock,

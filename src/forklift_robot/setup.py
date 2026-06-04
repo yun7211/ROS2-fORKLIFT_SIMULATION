@@ -24,8 +24,8 @@ setup(
     zip_safe=True,
     maintainer='cangozpi',
     maintainer_email='cangozpinar@gmail.com',
-    description='TODO: Package description',
-    license='TODO: License declaration',
+    description='ROS2 forklift robot model, controllers, launch files, and sensor nodes.',
+    license='Apache-2.0',
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [

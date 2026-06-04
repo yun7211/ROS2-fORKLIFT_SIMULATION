@@ -1,5 +1,5 @@
 from gym import spaces
-from forklift_gym_env.envs.utils import ObservationType 
+from forklift_gym_env.envs.utils import ActionType, ObservationType
 import rclpy
 import numpy as np
 import torch
@@ -80,9 +80,11 @@ def flatten_and_concatenate_observation(env, obs):
             tf_obs = torch.tensor(obs['latest_action'])
             obs_flattened = torch.concat((obs_flattened.reshape(-1), tf_obs.reshape(-1)), dim=0)
 
-        # TODO: collision detection case is missing here
+        if ObservationType.COLLISION_DETECTION in env.obs_types:
+            collision_detection_obs = _flatten_collision_detection_observation(obs)
+            obs_flattened = torch.concat((obs_flattened.reshape(-1), collision_detection_obs.reshape(-1)), dim=0)
 
-        if ObservationType.DEPTH_CAMERA_RAW_IMAGE in env.obs_types: # TODO: @fix: replay buffer cannot store images returned from camera since it requires too much space
+        if ObservationType.DEPTH_CAMERA_RAW_IMAGE in env.obs_types:
             depth_camera_raw_image_obs = torch.tensor(obs['depth_camera_raw_image_observation'])
             obs_flattened = torch.concat((obs_flattened.reshape(-1), depth_camera_raw_image_obs.reshape(-1)), dim=0)
         
@@ -151,11 +153,13 @@ def flatten_and_concatenate_observation(env, obs):
 
         if ObservationType.LATEST_ACTION in env.obs_types:
             tf_obs = torch.tensor(obs['latest_action'])
-            # obs_flattened = torch.concat((obs_flattened.reshape(-1), tf_obs.reshape(-1)), dim=0)
+            obs_flattened = torch.concat((obs_flattened.reshape(-1), tf_obs.reshape(-1)), dim=0)
 
-        # TODO: collision detection case is missing here
+        if ObservationType.COLLISION_DETECTION in env.obs_types:
+            collision_detection_obs = _flatten_collision_detection_observation(obs)
+            obs_flattened = torch.concat((obs_flattened.reshape(-1), collision_detection_obs.reshape(-1)), dim=0)
 
-        if ObservationType.DEPTH_CAMERA_RAW_IMAGE in env.obs_types: # TODO: @fix: replay buffer cannot store images returned from camera since it requires too much space
+        if ObservationType.DEPTH_CAMERA_RAW_IMAGE in env.obs_types:
             depth_camera_raw_image_obs = torch.tensor(obs['depth_camera_raw_image_observation'])
             obs_flattened = torch.concat((obs_flattened.reshape(-1), depth_camera_raw_image_obs.reshape(-1)), dim=0)
         
@@ -165,6 +169,47 @@ def flatten_and_concatenate_observation(env, obs):
 
         return obs_dict
 
+
+
+# -------------------------------------------------------------------------------------------
+# -------------------------------------------------------------------------------------------
+
+def _flatten_collision_detection_observation(obs):
+    collision_observations = obs.get('collision_detection_observations', {})
+    total_collision_states = sum(len(link_obs.get('states', [])) for link_obs in collision_observations.values())
+    return torch.tensor([total_collision_states], dtype=torch.float32)
+
+
+def _configured_action_dimension(env):
+    action_types = [ActionType(action_type) for action_type in env.config.get("action_types", [])]
+    action_dim = 0
+    if ActionType.DIFF_CONT in action_types:
+        action_dim += 2
+    if ActionType.FORK_JOINT_CONT in action_types:
+        action_dim += 1
+    return action_dim
+
+
+def get_depth_camera_raw_image_observation_shape(env):
+    return env.config.get(
+        'depth_camera_raw_image_observation_shape',
+        env.config['depth_camera_raw_image_dimensions'],
+    )
+
+
+def _observation_vector_dimension(env):
+    obs_dim = 0
+    if ObservationType.FORK_POSITION in env.obs_types:
+        obs_dim += 2
+    if env.use_GoalEnv and ObservationType.PALLET_POSITION in env.obs_types:
+        obs_dim += 7
+    if ObservationType.LATEST_ACTION in env.obs_types:
+        obs_dim += _configured_action_dimension(env)
+    if ObservationType.COLLISION_DETECTION in env.obs_types:
+        obs_dim += 1
+    if ObservationType.DEPTH_CAMERA_RAW_IMAGE in env.obs_types:
+        obs_dim += int(np.prod(get_depth_camera_raw_image_observation_shape(env)))
+    return obs_dim
 
 
 # -------------------------------------------------------------------------------------------
@@ -369,13 +414,13 @@ def observation_space_factory(env, obs_types):
     # return spaces.Box(low = -float("inf") * np.ones((15,)), high = float("inf") * np.ones((15,)), dtype = np.float64), _get_obs #TODO: change env._get_obs method being returned (use decorator pattern)
     if env.use_GoalEnv:
         gym_obs_space = spaces.Dict({
-            'observation': spaces.Box(low = -float("inf") * np.ones((4,)), high = float("inf") * np.ones((4,)), dtype = np.float64),
+            'observation': spaces.Box(low = -float("inf") * np.ones((_observation_vector_dimension(env),)), high = float("inf") * np.ones((_observation_vector_dimension(env),)), dtype = np.float64),
             'achieved_goal': spaces.Box(low = -float("inf") * np.ones((2,)), high = float("inf") * np.ones((2,)), dtype = np.float64),
             'desired_goal': spaces.Box(low = -float("inf") * np.ones((2,)), high = float("inf") * np.ones((2,)), dtype = np.float64)
         })
     else:
         gym_obs_space = spaces.Dict({
-            'observation': spaces.Box(low = -float("inf") * np.ones((2,)), high = float("inf") * np.ones((2,)), dtype = np.float64),
+            'observation': spaces.Box(low = -float("inf") * np.ones((_observation_vector_dimension(env),)), high = float("inf") * np.ones((_observation_vector_dimension(env),)), dtype = np.float64),
         })
         
     return gym_obs_space, _get_obs

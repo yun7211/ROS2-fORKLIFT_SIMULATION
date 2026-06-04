@@ -8,34 +8,24 @@ from tf2_ros.transform_listener import TransformListener
 
 class FrameListener(Node):
 
-    def __init__(self):
+    def __init__(self, target_frame="world", source_frame="chassis_bottom_link"):
         super().__init__('forklift_robot_frame_listener')
         # Set ros node's clock to use simulation time (gazebo time)
         use_sim_time_parameter = rclpy.parameter.Parameter('use_sim_time', rclpy.parameter.Parameter.Type.BOOL, True)
         self.set_parameters([use_sim_time_parameter])
-        # print("KK", self.get_parameter('use_sim_time').get_parameter_value().bool_value, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
-        # Declare and acquire `target_frame` parameter
 
-        self.target_frame = "odom" #TODO: this should replaced with the world frame
+        self.target_frame = target_frame
+        self.source_frame = source_frame
 
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
 
 
     def get_transforms(self):
-        # Store frame names in variables that will be used to
-        # compute transformations
         from_frame_rel = self.target_frame
-        to_frame_rel = 'chassis_bottom_link'
+        to_frame_rel = self.source_frame
 
-        # Look up for the transformation between target_frame and turtle2 frames
-        # and send velocity commands for turtle2 to reach target_frame
         try:
-            # t = self.tf_buffer.lookup_transform(
-            #     to_frame_rel,
-            #     from_frame_rel,
-            #     rclpy.time.Time())
-
             t = self.tf_buffer.lookup_transform(
                 from_frame_rel,
                 to_frame_rel,
@@ -44,7 +34,7 @@ class FrameListener(Node):
 
         except TransformException as ex:
             self.get_logger().info(f'Could not transform {to_frame_rel} to {from_frame_rel}: {ex}')
-            return
+            return None
 
 
 

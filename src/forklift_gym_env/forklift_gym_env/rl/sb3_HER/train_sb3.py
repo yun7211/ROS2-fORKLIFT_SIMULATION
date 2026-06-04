@@ -1,6 +1,7 @@
 import gym
 
 from forklift_gym_env.envs.Forklift_env import ForkliftEnv
+from forklift_gym_env.paths import get_config_path
 from forklift_gym_env.rl.sb3_HER.utils import *
 
 
@@ -17,7 +18,7 @@ from sb3_contrib import QRDQN, TQC
 rl_algorithm = "DDPG" 
 rl_algorithms = ["DDPG", "DDPG_HER", "TQC_HER", "PPO"]
 assert rl_algorithm in rl_algorithms
-config_path = 'build/forklift_gym_env/forklift_gym_env/config/config_SB3_forklift_env.yaml'
+config_path = get_config_path('config_SB3_forklift_env.yaml')
 
 def main():
     
@@ -33,7 +34,6 @@ def main():
         # check_env(env)
 
         seed_everything(env.config["seed"]) # set seed
-        # time.sleep(15.0) # delay to compensate for gazebo client window showing up slow
 
         if mode == "train":
             # Initialize the model
@@ -89,26 +89,16 @@ def main():
         assert mode in ["train", "test"]
 
         # env = gym.make('forklift_gym_env/ForkliftWorld-v1')
-        # env =  ForkliftEnv(config_path=config_path, use_GoalEnv=False)
-        # -------
-        from forklift_gym_env.envs.utils import read_yaml_config
-        env = gym.make('Pendulum-v1', g=9.81)
-        config = read_yaml_config(config_path)
-        env.config = config
-        env.max_episode_length = 200
-        # ------
+        env = ForkliftEnv(config_path=config_path, use_GoalEnv=False)
         # It will check your custom environment and output additional warnings if needed
         # check_env(env)
 
         seed_everything(env.config["seed"]) # set seed
-        # time.sleep(15.0) # delay to compensate for gazebo client window showing up slow
 
         if mode == "train":
             # The noise objects for DDPG
             n_actions = env.action_space.shape[-1]
             action_noise = NormalActionNoise(mean=np.zeros(n_actions), sigma=0.1 * np.ones(n_actions))
-            print(env, "AAAAAAAAAAAAAAAAAAAAA")
-            print(env.observation_space, env.action_space, "oooooooooooOJJJJJJJJ")
 
             # Initialize the model
             model = DDPG(
@@ -172,7 +162,6 @@ def main():
         # check_env(env)
 
         seed_everything(env.config["seed"]) # set seed
-        # time.sleep(15.0) # delay to compensate for gazebo client window showing up slow
 
         if mode == "train":
             # Available strategies (cf paper): future, final, episode
@@ -253,7 +242,6 @@ def main():
         # check_env(env)
 
         seed_everything(env.config["seed"]) # set seed
-        # time.sleep(15.0) # delay to compensate for gazebo client window showing up slow
 
         if mode == "train":
             # Available strategies (cf paper): future, final, episode
@@ -296,7 +284,7 @@ def main():
 
         if mode == "test":
             # model = DDPG.load("sb3_saved_model") # Non-HER models can use this to load model
-            model = TQC.load("sb3_saved_model TQC", env=env) # HER requires env passed in
+            model = TQC.load("sb3_saved_model TQC_HER", env=env) # HER requires env passed in
 
             # Testing the agent
             print("Testing the model:")

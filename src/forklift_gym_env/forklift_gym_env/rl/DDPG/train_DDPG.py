@@ -1,23 +1,38 @@
 import gym
-import time
 from forklift_gym_env.rl.DDPG.DDPG_Agent import DDPG_Agent
 from forklift_gym_env.rl.DDPG.Replay_Buffer import ReplayBuffer
 from forklift_gym_env.rl.DDPG.utils import *
 
 from forklift_gym_env.envs.Forklift_env import ForkliftEnv
+from forklift_gym_env.paths import get_config_path
 
 from torch.utils.tensorboard import SummaryWriter
 from collections import deque
 import datetime
 
+
+def initialize_proportional_actor_if_compatible(agent):
+    proportional_weights = torch.tensor([[0.0, 0.3], [1.5, 0.0]])
+    actor_linear_layer = agent.actor.model_layers[1]
+    if tuple(actor_linear_layer.weight.data.shape) != tuple(proportional_weights.shape):
+        return
+
+    proportional_weights = proportional_weights.to(
+        device=actor_linear_layer.weight.data.device,
+        dtype=actor_linear_layer.weight.data.dtype,
+    )
+    actor_linear_layer.weight.data[:] = proportional_weights
+    actor_linear_layer.bias.data[:] = torch.zeros_like(actor_linear_layer.bias.data)
+
+
 def main():
     # Read in parameters from config.yaml
-    config_path = 'build/forklift_gym_env/forklift_gym_env/config/config_DDPG_forklift_env.yaml'
+    config_path = get_config_path('config_DDPG_forklift_env.yaml')
 
     # Start Env
     # env = gym.make('forklift_gym_env/ForkliftWorld-v0')
     env = ForkliftEnv(config_path=config_path, use_GoalEnv=False)
-    env.seed(42) # TODO: not sure if this works if not make this work
+    env.seed(42)
 
     mode = env.config["mode"]
     if mode == "train": # train agent
@@ -34,7 +49,6 @@ def train_agent(env):
     tb_summaryWriter = SummaryWriter(log_dir + run_name)
 
     seed_everything(env.config["seed"]) # set seed
-    # time.sleep(15.0) # delay to compensate for gazebo client window showing up slow
     cur_episode = 0
     cur_iteration = 0
     cur_iteration_btw_updates = 0
@@ -42,8 +56,8 @@ def train_agent(env):
     rewards = deque(maxlen=100)
     cur_num_updates = 0 # total number of updates including all the episodes
 
-    concatenated_obs_dim = sum(env.observation_space['observation'].shape) # TODO: ochange sum() with np.prod()
-    concatenated_action_dim = sum(env.action_space.shape)
+    concatenated_obs_dim = int(np.prod(env.observation_space['observation'].shape))
+    concatenated_action_dim = int(np.prod(env.action_space.shape))
 
     agent = DDPG_Agent(concatenated_obs_dim, concatenated_action_dim, \
         env.config["actor_hidden_dims"], env.config["critic_hidden_dims"], float(env.config["actor_lr"]), float(env.config["critic_lr"]), \
@@ -51,9 +65,8 @@ def train_agent(env):
                 max_action=torch.tensor(env.action_space.high).float(), policy_update_delay=env.config['policy_update_delay'], logger=tb_summaryWriter, log_full_detail=env.config['log_full_detail'])
     agent.train_mode()
 
-    # Fix model parameters to a good initialization (Proportional Controller)
-    agent.actor.model_layers[1].weight.data[:] = torch.tensor([[0.0, 0.3], [1.5, 0.00]]) # will correspond to [-0.01*theta, -0.1*l2_dist]
-    agent.actor.model_layers[1].bias.data[:] = torch.zeros_like(agent.actor.model_layers[0].bias.data)
+    # Fix model parameters to a proportional-controller initialization when dimensions match.
+    initialize_proportional_actor_if_compatible(agent)
 
     replay_buffer = ReplayBuffer(env.config["replay_buffer_size"], concatenated_obs_dim, concatenated_action_dim, env.config["batch_size"])
 
@@ -89,7 +102,7 @@ def train_agent(env):
         
         # Stage current (s,a,s') to replay buffer as to be appended at the end of the current episode
         replay_buffer.stage_for_append(obs, torch.tensor(action), torch.tensor(reward), next_obs, torch.tensor(term))
-        env.logger.store(state=obs.numpy().copy(), action=action.copy(), reward=reward.copy()) 
+        env.logger.store(state=obs.numpy().copy(), action=action.copy(), reward=np.asarray(reward).copy())
 
         # Update current state
         obs = next_obs
@@ -126,7 +139,6 @@ def train_agent(env):
             # Concatenate observation with goal_state for regular DDPG agent
             obs = torch.tensor(obs_dict['observation']).float()
 
-            time.sleep(3)
             # Reset episode parameters for a new episode
             cur_episode += 1
             cum_episode_rewards = 0
@@ -156,13 +168,12 @@ def test_agent(env):
     tb_summaryWriter = SummaryWriter(log_dir + run_name)
 
     seed_everything(env.config["seed"]) # set seed
-    # time.sleep(15.0) # delay to compensate for gazebo client window showing up slow
     cur_episode = 0
     cum_episode_rewards = 0
     cur_iteration = 0
 
-    concatenated_obs_dim = sum(env.observation_space['observation'].shape)
-    concatenated_action_dim = sum(env.action_space.shape)
+    concatenated_obs_dim = int(np.prod(env.observation_space['observation'].shape))
+    concatenated_action_dim = int(np.prod(env.action_space.shape))
 
     agent = DDPG_Agent(concatenated_obs_dim, concatenated_action_dim, \
         env.config["actor_hidden_dims"], env.config["critic_hidden_dims"], float(env.config["actor_lr"]), float(env.config["actor_lr"]), \
@@ -207,7 +218,6 @@ def test_agent(env):
             # Concatenate observation with goal_state for regular DDPG agent
             obs = torch.tensor(obs_dict['observation']).float()
 
-            time.sleep(3)
             # Reset episode parameters for a new episode
             cur_episode += 1
             cum_episode_rewards = 0

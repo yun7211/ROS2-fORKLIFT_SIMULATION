@@ -24,6 +24,9 @@ def log_gradients_in_model(model, logger, step, model_name, log_full_detail=Fals
         model_name (str): information will be logged under the given model_name in tensorboard
         log_full_detail (bool): if False, just logs norm of the overall grdients. If True, logs more detailed info per weights and biases.
     """
+    if logger is None:
+        return
+
     all_weight_grads = torch.tensor([])
     all_bias_grads = torch.tensor([])
     # Log weights and gradients to Tensorboard
@@ -63,6 +66,9 @@ def log_training_losses(loss, logger, step, model_name):
         step (int): x-axis value in the plots
         model_name (str): information will be logged under the given model_name in tensorboard
     """
+    if logger is None:
+        return
+
     # Log to Tensorboard
     logger.add_scalar("Loss"+"/"+model_name, loss, step)
 
@@ -70,6 +76,9 @@ def log_residual_variance(predicted_values, observed_values, logger, step, title
     """
     Logs residual variance of the given predicted_values and observed_values during the update of the given model to tensorboard.
     """
+    if logger is None:
+        return
+
     assert predicted_values.shape == observed_values.shape
     residual = np.sum(np.square(predicted_values - observed_values)) / (predicted_values.shape[0] - 1)
     # Log to Tensorboard

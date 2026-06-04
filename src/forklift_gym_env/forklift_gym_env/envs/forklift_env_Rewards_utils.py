@@ -1,4 +1,5 @@
 from forklift_gym_env.envs.utils import RewardType
+from forklift_gym_env.envs.sensor_subscribers.collision_detection_subscriber import CollisionDetectionSubscriber
 import numpy as np
 
 
@@ -26,7 +27,7 @@ def calculate_reward_factory(env, reward_types):
                 reward += calc_navigation_reward(env, achieved_goal=achieved_goal, desired_goal=desired_goal, info=info)
     
             if RewardType.COLLISION_PENALTY in reward_types:
-                reward += calc_reward_collision_penalty(env, achieved_goal=achieved_goal, desired_goal=desired_goal, info=info) #TODO: this should be updated to accept achieved_goal, desired_goal, info
+                reward += calc_reward_collision_penalty(env, achieved_goal=achieved_goal, desired_goal=desired_goal, info=info)
             
             if RewardType.BINARY in reward_types:
                 reward += calc_reward_binary(env, achieved_goal=achieved_goal, desired_goal=desired_goal)
@@ -43,7 +44,7 @@ def calculate_reward_factory(env, reward_types):
                 reward += calc_navigation_reward(env, observation=observation)
     
             if RewardType.COLLISION_PENALTY in reward_types:
-                reward += calc_reward_collision_penalty(env, observation=observation) #TODO: this should be updated to accept achieved_goal, desired_goal, info
+                reward += calc_reward_collision_penalty(env, observation=observation)
             
             if RewardType.BINARY in reward_types:
                 reward += calc_reward_binary(env, observation=observation)
@@ -102,6 +103,7 @@ def calc_reward_L2_dist(env, achieved_goal=None, desired_goal=None, info=None, o
             # Extract angular.z action
             angularZ_velocity = action[1]
             action_norm_penalty_reward = - abs(linearX_velocity) / 2 - abs(angularZ_velocity) / 2
+            return -0.1 * l2_dist
     else:
         ach_goal = [observation['forklift_position_observation']['chassis_bottom_link']['pose']['position'].x, \
             observation['forklift_position_observation']['chassis_bottom_link']['pose']['position'].y]
@@ -178,27 +180,30 @@ def calc_navigation_reward(env, achieved_goal=None, desired_goal=None, info=None
             return abs(linearX_velocity) / 2 - abs(angularZ_velocity) / 2
     
 
-def calc_reward_collision_penalty(env, achieved_goal=None, desired_goal=None, info=None, observation=None): # TODO: update this function it won't work as it is
+def calc_reward_collision_penalty(env, achieved_goal=None, desired_goal=None, info=None, observation=None):
     """
     Returns a Reward which penalizes agent's collision with other (non-ground) objects.
 
     """
+    penalty_per_collision = -5 # TODO: fine-tune this value
+    collision_detection_observations = _collision_detection_observations_from_reward_inputs(
+        env,
+        info=info,
+        observation=observation,
+    )
+    unique_non_ground_contacts = {}
+    for state in collision_detection_observations.values():
+        unique_non_ground_contacts = {
+            **unique_non_ground_contacts,
+            **CollisionDetectionSubscriber.get_non_ground_collisions(contactsState_msg=state),
+        }
+    return penalty_per_collision * len(unique_non_ground_contacts)
+
+
+def _collision_detection_observations_from_reward_inputs(env, info=None, observation=None):
     if env.use_GoalEnv:
-        penalty_per_collision = -5 # TODO: fine-tune this value
-        collision_detection_observations = info['observation']['collision_detection_observations']
-        # Check for agents collisions with non-ground objects
-        unique_non_ground_contacts = {} # holds ContactsState msgs for the collisions with objects that are not the ground
-        for state in collision_detection_observations.values():
-            unique_non_ground_contacts = {**unique_non_ground_contacts, **CollisionDetectionSubscriber.get_non_ground_collisions(contactsState_msg = state)}
-        return penalty_per_collision * len(unique_non_ground_contacts)
-    else:
-        penalty_per_collision = -5 # TODO: fine-tune this value
-        collision_detection_observations = observation['collision_detection_observations']
-        # Check for agents collisions with non-ground objects
-        unique_non_ground_contacts = {} # holds ContactsState msgs for the collisions with objects that are not the ground
-        for state in collision_detection_observations.values():
-            unique_non_ground_contacts = {**unique_non_ground_contacts, **CollisionDetectionSubscriber.get_non_ground_collisions(contactsState_msg = state)}
-        return penalty_per_collision * len(unique_non_ground_contacts)
+        return info['observation']['collision_detection_observations']
+    return observation['collision_detection_observations']
 
 
 def calc_reward_binary(env, achieved_goal=None, desired_goal=None, info=None, observation=None):

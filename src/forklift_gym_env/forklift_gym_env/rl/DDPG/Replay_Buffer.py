@@ -83,7 +83,7 @@ class ReplayBuffer:
         terminal_batch = self.terminal_buffer[batch_indices]
     
         return state_batch.clone(), action_batch.clone(), reward_batch.clone(), next_state_batch.clone(), \
-            terminal_batch.clone() # TODO: not sure about keeping .clone() in here
+            terminal_batch.clone()
         
     
     def can_sample_a_batch(self):

@@ -1,10 +1,18 @@
 import torch
 from torch import nn
-from copy import deepcopy
+from pathlib import Path
 from forklift_gym_env.rl.DDPG.utils import log_gradients_in_model, log_training_losses, log_residual_variance
 
+DEFAULT_MODEL_DIR = Path("ddpg_saved_models")
+MODEL_FILENAMES = {
+    "actor": "actor.pkl",
+    "critic": "critic.pkl",
+    "actor_target": "actor_target.pkl",
+    "critic_target": "critic_target.pkl",
+}
 
-class DDPG_Agent(): #TODO: make this extend a baseclass (ABC) of Agent and call its super().__init__()
+
+class DDPG_Agent():
     """
     Refer to https://spinningup.openai.com/en/latest/algorithms/ddpg.html for implementation details.
     """
@@ -32,13 +40,11 @@ class DDPG_Agent(): #TODO: make this extend a baseclass (ABC) of Agent and call 
         self.actor_target.load_state_dict(self.actor.state_dict())
         self.critic_target.load_state_dict(self.critic.state_dict())
 
-        # self.actor_target = deepcopy(self.actor)
-        # self.critic_target = deepcopy(self.critic)
-
         # Freeze target networks with respect to optimizers (only update via polyak averaging)
-        for actor_p, critic_p in zip(self.actor_target.parameters(), self.critic_target.parameters()):
-            actor_p.requires_grad = False
-            critic_p.requires_grad = False
+        for target_param in self.actor_target.parameters():
+            target_param.requires_grad = False
+        for target_param in self.critic_target.parameters():
+            target_param.requires_grad = False
 
         self.optim_actor = torch.optim.Adam(self.actor.parameters(), actor_lr)
         self.optim_critic = torch.optim.Adam(self.critic.parameters(), critic_lr)
@@ -106,6 +112,7 @@ class DDPG_Agent(): #TODO: make this extend a baseclass (ABC) of Agent and call 
         # Update Q function (Critic)
         Q_value_preds = self.critic(state_batch, action_batch)
         critic_loss = self.critic_loss_func(Q_value_preds, Q_targets)
+        actor_loss = None
 
         self.critic.zero_grad()
         critic_loss.backward()
@@ -152,18 +159,18 @@ class DDPG_Agent(): #TODO: make this extend a baseclass (ABC) of Agent and call 
             # Update target networks with polyak averaging
             for target_param, param in zip(self.actor_target.parameters(), self.actor.parameters()):
                 target_param.data.copy_(
-                    (target_param.data * self.tau) + (param.data * (1.0 - self.tau)) 
+                    (target_param.data * (1.0 - self.tau)) + (param.data * self.tau)
                         )
 
             for target_param, param in zip(self.critic_target.parameters(), self.critic.parameters()):
                 target_param.data.copy_(
-                    (target_param.data * self.tau) + (param.data * (1.0 - self.tau)) 
+                    (target_param.data * (1.0 - self.tau)) + (param.data * self.tau)
                         )
         
         self._n_updates += 1
         
-
-        
+        if actor_loss is None:
+            return critic_loss.cpu().detach(), None
         return critic_loss.cpu().detach(), actor_loss.cpu().detach()
 
 
@@ -176,7 +183,6 @@ class DDPG_Agent(): #TODO: make this extend a baseclass (ABC) of Agent and call 
 
         self.actor.train()
         self.critic.train()
-        # TODO: not sure if target networks should be set to train or eval ??
         self.actor_target.eval()
         self.critic_target.eval() 
     
@@ -194,47 +200,52 @@ class DDPG_Agent(): #TODO: make this extend a baseclass (ABC) of Agent and call 
         self.critic_target.eval() 
 
     
-    def save_model(self):
+    def save_model(self, model_dir=DEFAULT_MODEL_DIR):
         """
         Saves the current state of the neural network models of the actor and the critic of the DDPG agent.
         """
+        model_dir = Path(model_dir)
+        model_dir.mkdir(parents=True, exist_ok=True)
+
         torch.save(
             self.actor.state_dict(),
-            'actor.pkl'
+            model_dir / MODEL_FILENAMES["actor"]
         )
         torch.save(
             self.critic.state_dict(),
-            'critic.pkl'
+            model_dir / MODEL_FILENAMES["critic"]
         )
 
         # Save target networks too
         torch.save(
             self.critic_target.state_dict(),
-            'critic_target.pkl'
+            model_dir / MODEL_FILENAMES["critic_target"]
         )
         torch.save(
             self.actor_target.state_dict(),
-            'actor_target.pkl'
+            model_dir / MODEL_FILENAMES["actor_target"]
         )
     
 
-    def load_model(self):
+    def load_model(self, model_dir=DEFAULT_MODEL_DIR):
         """
         Loads the previously saved states of the actor and critic models to the current DDPG agent.
         """
+        model_dir = Path(model_dir)
+
         self.actor.load_state_dict(
-            torch.load('actor.pkl')
+            torch.load(model_dir / MODEL_FILENAMES["actor"])
         )
         self.critic.load_state_dict(
-            torch.load('critic.pkl')
+            torch.load(model_dir / MODEL_FILENAMES["critic"])
         )
 
         # Load target networks too
         self.actor_target.load_state_dict(
-            torch.load('actor_target.pkl')
+            torch.load(model_dir / MODEL_FILENAMES["actor_target"])
         )
         self.critic_target.load_state_dict(
-            torch.load('critic_target.pkl')
+            torch.load(model_dir / MODEL_FILENAMES["critic_target"])
         )
 
 

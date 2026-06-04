@@ -1,9 +1,14 @@
+import sys
+
 import pytest
-def main():
+
+
+def main(argv=None):
     # Run pytest tests
-    args = ["-m replay_buffer or forklift_env"]
-    pytest.main(args) # TODO: pass args to here and make args accept command line argumets 
+    if argv is None:
+        argv = sys.argv[1:] or ["-m", "replay_buffer or forklift_env"]
+    pytest.main(argv)
 
 
-if __name__ == main:
+if __name__ == "__main__":
     main()

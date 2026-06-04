@@ -8,7 +8,6 @@ from .utils import get_robot_description_raw, get_pallet_model_description_raw
 from launch import LaunchDescription, LaunchService
 from launch_ros.actions import Node
 from multiprocessing import Process
-from time import sleep
 
 
 class SimulationController():
@@ -208,8 +207,6 @@ class SimulationController():
         #     rclpy.spin_until_future_complete(cur_node, self.future)
 
         cur_node.destroy_node()
-
-        sleep(3) # sleep to make sure that DeleteEntity request is finished before SpawnEntity Request is processed #TODO: find a better fix than sleep
         
 
         # Spawn entity in the simulation ------------------
