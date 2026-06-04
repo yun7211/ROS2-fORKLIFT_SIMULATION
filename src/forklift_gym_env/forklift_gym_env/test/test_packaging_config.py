@@ -132,6 +132,26 @@ def test_makefile_does_not_use_developer_absolute_paths():
     assert "C:\\" not in makefile_text
 
 
+def test_makefile_is_configured_for_local_ros2_humble_workspace():
+    makefile_text = (PROJECT_ROOT / "Makefile").read_text(encoding="utf-8")
+
+    assert "ROS_SETUP ?= /opt/ros/humble/setup.bash" in makefile_text
+    assert "source $(ROS_SETUP) && colcon build --symlink-install" in makefile_text
+    assert "install_ros_deps:" in makefile_text
+    assert "xargs -a ros2_pkg_requirements.txt sudo apt install -y" in makefile_text
+    assert "python3 -m pip install -r requirements.txt" in makefile_text
+
+
+def test_repository_does_not_keep_docker_runtime_entrypoints():
+    docker_entrypoints = [
+        path.name
+        for path in PROJECT_ROOT.iterdir()
+        if path.name.lower() in {"dockerfile", "docker-compose.yml", "docker-compose.yaml"}
+    ]
+
+    assert docker_entrypoints == []
+
+
 def test_world_files_do_not_use_developer_absolute_paths():
     hardcoded_world_paths = {}
     for world_file in WORLD_FILES:

@@ -318,3 +318,11 @@
     - `.gitignore` 已补充 `ddpg_saved_models/` 和 `sb3_saved_model*/`，避免 DDPG/SB3 训练产物进入版本控制。
     - 新增轻量静态测试确认训练模型目录已被忽略。
     - 本项只运行依赖/仓库配置相关轻量验证：`python -m pytest src\forklift_gym_env\forklift_gym_env\test\test_requirements_static.py -q`。
+51. 改为本地 Ubuntu 22.04 + ROS2 Humble 非 Docker 运行说明
+    - README 的安装部分已从 Docker/容器流程改为本地 Ubuntu 22.04、ROS2 Humble、Gazebo 11 工作区流程。
+    - 已删除仓库根目录旧的 `Dockerfile`，避免继续以容器入口作为默认运行方式。
+    - Makefile 已增加 `ROS_SETUP ?= /opt/ros/humble/setup.bash`，`build`、训练、GUI、pytest、RViz 等目标会先 source ROS2 Humble 环境。
+    - Makefile 已拆分 `install_ros_deps` 和 `install_python_deps`，`install_requirements` 现在组合执行本地 apt 和 pip 依赖安装。
+    - `clean` 改为 `rm -rf`，`kill_gazebo_processes` 改为无进程时也不会失败的 `pkill ... || true`。
+    - 新增静态测试确认 README 不再使用 Docker 安装命令，并确认 Makefile 面向本地 ROS2 Humble 工作区。
+    - 本项只运行 README/Makefile 相关轻量验证：`python -m pytest src\forklift_gym_env\forklift_gym_env\test\test_requirements_static.py -q` 和 `python -m pytest src\forklift_gym_env\forklift_gym_env\test\test_packaging_config.py -q`。

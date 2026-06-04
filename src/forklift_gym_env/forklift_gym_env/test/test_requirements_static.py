@@ -58,6 +58,20 @@ def test_readme_describes_dependency_file_responsibilities():
     assert "Note that all of them might not be required" not in readme_text
 
 
+def test_readme_uses_local_ubuntu_installation_instead_of_docker():
+    readme_text = README_FILE.read_text(encoding="utf-8")
+    installation_section = readme_text.split("## Installation:", 1)[1].split("## Running:", 1)[0]
+
+    assert "Local Ubuntu 22.04 + ROS2 Humble Installation" in installation_section
+    assert "Docker Installation" not in installation_section
+    assert "docker build" not in installation_section
+    assert "docker run" not in installation_section
+    assert "docker exec" not in installation_section
+    assert "source /opt/ros/humble/setup.bash" in installation_section
+    assert "make install_ros_deps" in installation_section
+    assert "make build" in installation_section
+
+
 def test_gitignore_excludes_training_artifacts():
     gitignore_text = GITIGNORE_FILE.read_text(encoding="utf-8")
 

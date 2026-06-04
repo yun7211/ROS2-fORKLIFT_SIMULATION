@@ -54,33 +54,29 @@ Below are the dependencies which were used during the development of the code:
   * Ubuntu 22.04.3
 
 ## Installation:
-* __Docker Installation:__
+* __Local Ubuntu 22.04 + ROS2 Humble Installation:__
+
+  This repository is intended to run directly on a local Ubuntu 22.04 machine with ROS2 Humble and Gazebo 11. Docker is not required.
+
   ```bash
-  # -------- FIRST:
-  # build the docker image
-  docker build . -t forklift_image
+  # 1. Make sure ROS2 Humble is available in the shell.
+  source /opt/ros/humble/setup.bash
 
-  # create Docker container with GUI support
-  xhost +local:*
-  docker run -it -v ~/Desktop/Docker_shared:/Docker_shared -w /Docker_shared --privileged --net=host -e DISPLAY=${DISPLAY} --volume="/tmp/.X11-unix:/tmp/.X11-unix:rw" --gpus all --name forklift forklift_image bash
+  # 2. Install ROS2/Gazebo Debian dependencies listed by this project.
+  make install_ros_deps
 
-  # Install ros2 dependencies
-  xargs sudo apt -y install < ros2_pkg_requirements.txt
+  # 3. Install Python dependencies.
+  # Use the system Python or a venv created with --system-site-packages so ROS Python modules remain visible.
+  python3 -m pip install -r requirements.txt
 
-  # Install python dependencies
-  pip install -r requirements.txt
+  # Or install both apt and pip dependencies:
+  make install_requirements
 
-  # <or you can install ros2 dependencies and python dependencies by running>
-  # make install_requirements
+  # 4. Build the ROS2 workspace.
+  make build
 
-  # After you are done with GUI (for safety purposes)
-  xhost -local:*
-  ```
-  To restart the container:
-  ```bash
-  xhost +local:*
-  docker start forklift
-  docker exec -it forklift bash
+  # 5. Source the workspace before running commands directly.
+  source install/setup.bash
   ```
   Test if you have successfully built by running:
   ```bash
